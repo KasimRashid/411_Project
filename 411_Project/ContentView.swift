@@ -34,6 +34,14 @@ struct ContentView: View {
                 .background(.orange)
                 .foregroundStyle(.black)
                 .cornerRadius(10)
+                
+                NavigationLink(destination: AxolotlGame()) {
+                    Text("Axolotl Quiz/game!")
+                }
+                .padding()
+                .background(.pink)
+                .foregroundStyle(.white)
+                .cornerRadius(10)
             }
             .padding()
         }
