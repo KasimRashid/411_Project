@@ -19,23 +19,32 @@ struct FactsView: View {
     @State private var isLoading = true
     @State private var errorMessage: String?
     @State private var currentPage = Int.random(in: 1...58)
+    @State private var currentImage = "cat1"
+    let catPics = ["cat1", "cat2", "cat3", "cat4", "cat5"]
 
     var body: some View {
-        VStack(spacing: 16) {
-            //Title
-            VStack(spacing: 50) {
-                Text("Animal Facts")
+        ZStack {
+            // background
+            Color(red: 0.88, green: 0.95, blue: 1.0)
+                .ignoresSafeArea()
+            
+            VStack(spacing: 16) {
+                //Title
+                Text("Cat Facts!")
                     .font(.largeTitle)
                     .fontWeight(.bold)
+                    .foregroundStyle(.blue)
                     .padding(.top, 16)
-            }
-            .padding(.top, 50)
-
-            //Facts
-            ScrollView {
+                //Cat pic
+                Image(currentImage)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(height: 180)
+                    .cornerRadius(20)
+                Spacer()
+                //Facts
                 if isLoading && facts.isEmpty {
-                    ProgressView("Loading...")
-                        .padding(.top, 40)
+                    ProgressView("Loading...").padding(.top, 20)
                 } else if let errorMessage, facts.isEmpty {
                     Text(errorMessage)
                         .foregroundColor(.red)
@@ -43,28 +52,28 @@ struct FactsView: View {
                         .padding()
                 } else {
                     LazyVStack(spacing: 16) {
-                        ForEach(facts) { item in FactCard(fact: item.fact) }
+                        ForEach(facts.prefix(2)) { item in
+                            FactCard(fact: item.fact)
+                        }
                     }
+                    .padding(.horizontal, 4)
                 }
-            }
-            //Get more button
-            HStack(spacing: 16) {
+                Spacer()
                 Button {
                     Task {
                         await fetchFacts()
                     }
-                    //insert api functionality
                 } label: {
                     Label("Get More", systemImage: "arrow.clockwise")
                         .font(.headline)
-                        .foregroundColor(.white)
+                        .foregroundStyle(.white)
                         .padding()
-                        .background(Color.blue)
-                        .cornerRadius(16)
+                        .frame(maxWidth: .infinity)
+                        .background(.blue)
+                        .cornerRadius(15)
                 }
                 .disabled(isLoading)
 
-                //Home button
                 Button {
                     dismiss()
                 } label: {
@@ -72,11 +81,12 @@ struct FactsView: View {
                         .font(.headline)
                         .foregroundColor(.white)
                         .padding()
-                        .background(Color.purple)
-                        .cornerRadius(16)
+                        .frame(maxWidth: .infinity)
+                        .background(.purple)
+                        .cornerRadius(15)
                 }
             }
-            .padding(.bottom, 16)
+            .padding()
         }
         .task {
             await fetchFacts()
@@ -88,10 +98,8 @@ struct FactsView: View {
         errorMessage = nil
         guard
             let url = URL(
-                string:
-                    "https://catfact.ninja/facts?max_length=120&limit=4&page=\(currentPage)"
-            )
-        else {
+                string: "https://catfact.ninja/facts?max_length=120&limit=4&page=\(currentPage)"
+        ) else {
             isLoading = false
             return
         }
@@ -101,46 +109,45 @@ struct FactsView: View {
                 FactsResponse.self,
                 from: data
             )
-            print("Fetched page \(currentPage) of \(decoded.last_page)")
-            var seen = Set(facts.map {
-                $0.fact.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-            })
-
-            var uniqueNewFacts: [CatFact] = []
-            for item in decoded.data {
-                let cleaned = item.fact.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-                if !cleaned.isEmpty && seen.insert(cleaned).inserted {
-                    uniqueNewFacts.append(item)
-                }
+            var seen = Set<String>()
+            let uniqueNewFacts = decoded.data.filter { item in
+                let cleaned = item.fact
+                    .trimmingCharacters(in: .whitespacesAndNewlines)
+                    .lowercased()
+                return !cleaned.isEmpty && seen.insert(cleaned).inserted
             }
 
-            facts.append(contentsOf: uniqueNewFacts.shuffled())
-            currentPage = currentPage < decoded.last_page ? currentPage + 1 : 1
-            isLoading = false
+            // Replace the current facts
+            facts = Array(uniqueNewFacts.shuffled().prefix(3))
+
+            // Rotate cat pics
+            let otherImages = catPics.filter { $0 != currentImage }
+            if let nextImage = otherImages.randomElement() {
+                currentImage = nextImage
+            }
+            currentPage = currentPage < decoded.last_page
+                ? currentPage + 1
+                : 1
+
         } catch {
-            errorMessage = "Couldn't load facts, Try again"
-            isLoading = false
+            errorMessage = "Couldn't load facts. Try again."
         }
+        isLoading = false
     }
-    // Facts subview
     struct FactCard: View {
         let fact: String
 
         var body: some View {
-            VStack(alignment: .leading, spacing: 20) {
-                Text(fact)
-                    .font(.body)
-                    .foregroundColor(.black)
-                    .lineSpacing(5)
-            }
-            .padding(24)
-            .frame(
-                maxWidth: .infinity,
-                alignment: .leading
-            )
-            .background(Color.white)
-            .cornerRadius(20)
-            .shadow(color: .blue.opacity(0.5), radius: 6, y: 4)
+            Text(fact)
+                .font(.body)
+                .foregroundStyle(.black)
+                .lineSpacing(5)
+                .multilineTextAlignment(.center)
+                .padding(20)
+                .frame(maxWidth: .infinity)
+                .background(.white)
+                .cornerRadius(20)
+                .shadow(color: .blue.opacity(0.25), radius: 5)
         }
     }
 }
@@ -150,4 +157,3 @@ struct FactsView: View {
         FactsView()
     }
 }
-
