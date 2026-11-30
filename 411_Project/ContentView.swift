@@ -12,7 +12,7 @@ struct ContentView: View {
                     .padding()
                 
                 NavigationLink(destination: FactsView()) {
-                    Text("animal facts!")
+                    Text("Cat facts!")
                 }
                 .padding()
                 .background(.blue)
