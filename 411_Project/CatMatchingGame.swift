@@ -17,16 +17,17 @@ struct CatPhoto: Decodable {
 struct CatMatchingGame: View {
     @State private var cards: [CatCard] = []
     @State private var firstIndex: Int?
-    //might plan on changing this code later on
-    @State private var pairCount = 6
+    @State private var pairCount = 4
 
     var body: some View {
         VStack(spacing: 12) {
-            //player selection difficult, might change later on
+            //player selection difficult
             Picker("Pairs", selection: $pairCount) {
                 Text("4 Pairs").tag(4)
                 Text("6 Pairs").tag(6)
                 Text("8 Pairs").tag(8)
+                Text("10 Pairs").tag(10)
+            
             }
             .pickerStyle(.segmented)
             .padding(.horizontal)

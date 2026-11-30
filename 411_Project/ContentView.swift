@@ -12,33 +12,37 @@ struct ContentView: View {
                     .padding()
                 
                 NavigationLink(destination: FactsView()) {
-                    Text("Cat facts!")
+                    Label("Cat facts!", systemImage: "cat.fill")
                 }
                 .padding()
+                .frame(maxWidth: .infinity)
                 .background(.blue)
                 .foregroundStyle(.white)
                 .cornerRadius(10)
                 
                 NavigationLink(destination: CatMatchingGame()) {
-                    Text("Cat Matching Game")
+                    Label("Cat Matching Game", systemImage: "gamecontroller.fill")
                 }
                 .padding()
+                .frame(maxWidth: .infinity)
                 .background(.green)
                 .foregroundStyle(.white)
                 .cornerRadius(10)
                 
                 NavigationLink(destination:AxolotlView()) {
-                    Text("Axolotl Facts!")
+                    Label("Axolotl Facts!", systemImage: "pawprint.fill")
                 }
                 .padding()
+                .frame(maxWidth: .infinity)
                 .background(.orange)
-                .foregroundStyle(.black)
+                .foregroundStyle(.white)
                 .cornerRadius(10)
                 
                 NavigationLink(destination: AxolotlGame()) {
-                    Text("Axolotl Quiz/game!")
+                    Label("Axolotl Quiz/Game!", systemImage: "gamecontroller.fill")
                 }
                 .padding()
+                .frame(maxWidth: .infinity)
                 .background(.pink)
                 .foregroundStyle(.white)
                 .cornerRadius(10)
