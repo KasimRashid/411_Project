@@ -1,27 +1,23 @@
 import SwiftUI
-struct AxolotlView: View {
+struct AxolotlResponse: Codable{
+    let extract: String
+    let thumbnail: Thumbnail?
+    struct Thumbnail: Codable{
+        let source: String
+    }
+}
+struct AxolotlView: View{
     @Environment(\.dismiss) private var dismiss
-    @State private var currentFact = 0
-    @State private var currentImage = "axolotl"
-    let axolotlImages = [
-        "axolotl", "axolotl2", "axolotl3", "axolotl4", "axolotl5"
-    ]
-    let axolotlFacts = [
-        "Axolotls are fully aquatic, neotenic salamanders native to lake Xochimiico!",
-        "Axolotles can regenerate lost limbs, including parts of their heart and brain!",
-        "Axolotls do not undergo metamorphosis to live on land, they instead keep their external gills and tadpole like tails.",
-        "Their genome contains 32 billion DNA base pairs!",
-        "They use suction to pull in small prey such as worms instead of chewing them!",
-        "Axolotls grow up to around 8-12 inches long and can live up to 10 to 15 years!",
-        "The name comes from Nahuatl language of the Aztecs combining words like water (atl) and god Xolotl!",
-        "Wild axolotls are usually dark brown, black, or mottled shades for camoflage, but are pink or white from selective breeding!",
-        "Axolotls are listed as critically endangered species with the population being in the hundreds to thousands in the Xochimilco canal system!"
-    ]
-    var body: some View{
+    @State private var facts: [String] = []
+    @State private var currentFact = ""
+    @State private var currentImage: String?
+    @State private var isLoading = true
+    @State private var errorMessage: String?
+    let axolotlImages = ["axolotl", "axolotl2", "axolotl3", "axolotl4", "axolotl5"]
+    var body: some View {
         ZStack {
-            Color(red: 1.0, green: 0.92, blue: 0.95)
-                .ignoresSafeArea()
-            VStack(spacing: 20) {
+            Color(red: 1.0, green: 0.92, blue: 0.95).ignoresSafeArea()
+            VStack(spacing:20){
                 Text("Axolotl Facts!")
                     .font(.largeTitle)
                     .fontWeight(.bold)
@@ -29,30 +25,38 @@ struct AxolotlView: View {
                 Text("Did you know?")
                     .font(.title2)
                     .fontWeight(.semibold)
-                Image(currentImage)
+                Image(currentImage ?? "axolotl")
                     .resizable()
                     .scaledToFit()
                     .frame(height: 220)
                     .cornerRadius(20)
-                Text(axolotlFacts[currentFact])
-                    .font(.title3)
-                    .multilineTextAlignment(.center)
-                    .padding(20)
-                    .frame(maxWidth: .infinity)
-                    .background(.white)
-                    .cornerRadius(20)
-                    .shadow(color: .pink.opacity(0.3), radius: 5)
+                if isLoading && facts.isEmpty {
+                    ProgressView("Loading axolotl fact...").padding()
+                } else if let errorMessage, facts.isEmpty {
+                    Text(errorMessage)
+                        .foregroundStyle(.red)
+                        .multilineTextAlignment(.center)
+                        .padding()
+                    Button("Try again") {
+                        Task{
+                            await loadFact()
+                        }
+                    }
+                } else {
+                    Text(currentFact)
+                        .font(.title3)
+                        .multilineTextAlignment(.center)
+                        .foregroundStyle(.black)
+                        .lineSpacing(5)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(20)
+                        .frame(maxWidth: .infinity)
+                        .background(.white)
+                        .cornerRadius(20)
+                        .shadow(color: .pink.opacity(0.3), radius: 5)
+                }
                 Button {
-                    var newFact = currentFact
-                    while newFact == currentFact {
-                        newFact = Int.random(in: 0..<axolotlFacts.count)
-                    }
-                    currentFact = newFact
-                    var newImage = currentImage
-                    while newImage == currentImage {
-                        newImage = axolotlImages.randomElement()!
-                    }
-                    currentImage = newImage
+                    showAnotherFact()
                 } label: {
                     Label("Another Fact!", systemImage: "arrow.clockwise")
                         .font(.headline)
@@ -62,6 +66,7 @@ struct AxolotlView: View {
                         .background(.pink)
                         .cornerRadius(15)
                 }
+                .disabled(isLoading || facts.count < 2)
                 Button {
                     dismiss()
                 } label: {
@@ -74,13 +79,65 @@ struct AxolotlView: View {
                         .cornerRadius(15)
                 }
                 Spacer()
+                Link("information source: wikipedia", destination: URL(string: "https://en.wikipedia.org/wiki/Axolotl")!)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
             .padding()
         }
+        .task {
+            await loadFact()
+        }
+    }
+    func loadFact() async {
+        guard let url = URL(string: "https://en.wikipedia.org/api/rest_v1/page/summary/Axolotl") else {
+            errorMessage = "invalid API URL"
+            isLoading = false
+            return
+        }
+        isLoading = true
+        errorMessage = nil
+        do {
+            var request = URLRequest(url: url)
+            request.setValue("application/json", forHTTPHeaderField: "Accept")
+            request.setValue("AnimalFactsApp/1.0 (animal)", forHTTPHeaderField: "User-Agent")
+            let(data, response) = try await URLSession.shared.data(for: request)
+            guard let httpResponse = response as? HTTPURLResponse, httpResponse.statusCode == 200 else{
+                throw URLError(.badServerResponse)
+            }
+            let decoded = try JSONDecoder().decode(AxolotlResponse.self, from: data)
+            let newFacts = decoded.extract
+                .components(separatedBy: ".")
+                .map{$0.trimmingCharacters(in:.whitespacesAndNewlines)}
+                .filter{!$0.isEmpty}
+                .map{sentence in sentence.hasSuffix(".") ? sentence :sentence + "."}
+            guard !newFacts.isEmpty else {
+                throw URLError(.cannotDecodeContentData)
+            }
+            facts = newFacts
+            currentFact = facts.randomElement() ?? facts[0]
+            currentImage = axolotlImages.randomElement() ?? "axolotl"
+        } catch {
+            errorMessage = "failed to load facts. Try again."
+            print("API Error:", error)
+        }
+        isLoading = false
+    }
+    func showAnotherFact() {
+        guard facts.count > 1 else {return}
+        var newFact = currentFact
+        while newFact == currentFact {
+            newFact = facts.randomElement() ?? currentFact
+        }
+        currentFact = newFact
+        let otherImages = axolotlImages.filter {
+            $0 != currentImage
+        }
+        currentImage = otherImages.randomElement() ?? "axolotl"
     }
 }
-#Preview{
-    NavigationStack{
+#Preview {
+    NavigationStack {
         AxolotlView()
     }
 }
