@@ -10,7 +10,7 @@ struct AxolotlPhoto: Decodable {
     let image: String
 }
 
-struct AxolotlQuizGame: View {
+struct AxolotlGame: View {
     @Environment(\.dismiss) private var dismiss
     @State private var current = 0
     @State private var score = 0
@@ -193,5 +193,12 @@ struct AxolotlQuizGame: View {
         picked = nil
         photos = []
         Task { await loadPhotos() }
+    }
+}
+
+
+#Preview {
+    NavigationStack {
+        AxolotlGame()
     }
 }
