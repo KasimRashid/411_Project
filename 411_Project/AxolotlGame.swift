@@ -6,12 +6,19 @@ struct AxolotlQuestion {
     let answer: Int
 }
 
-struct AxolotlGame: View {
+struct AxolotlPhoto: Decodable {
+    let image: String
+}
+
+struct AxolotlQuizGame: View {
     @Environment(\.dismiss) private var dismiss
     @State private var current = 0
     @State private var score = 0
     @State private var picked: Int? = nil
     @State private var questions: [AxolotlQuestion] = []
+    @State private var photos: [URL] = []
+    @AppStorage("axolotlBestScore") private var bestScore = 0
+    @AppStorage("axolotlGamesPlayed") private var gamesPlayed = 0
 
     let images = ["axolotl", "axolotl2", "axolotl3", "axolotl4", "axolotl5"]
 
@@ -55,19 +62,37 @@ struct AxolotlGame: View {
                     Text("You got \(score) out of \(questions.count)!")
                         .font(.title2)
                         .fontWeight(.bold)
+                    Text("Best score: \(bestScore)   Games played: \(gamesPlayed)")
+                        .font(.subheadline)
                     Button("Play Again") {
                         startGame()
                     }
                     .buttonStyle(.borderedProminent)
                     .tint(.pink)
                 } else {
-                    Text("Question \(current + 1) of \(questions.count)  Score: \(score)")
+                    Text("Question \(current + 1) of \(questions.count)  Score: \(score)  Best: \(bestScore)")
                         .font(.subheadline)
-                    Image(images[current % images.count])
-                        .resizable()
-                        .scaledToFit()
+                    if current < photos.count {
+                        AsyncImage(url: photos[current]) { phase in
+                            if let image = phase.image {
+                                image
+                                    .resizable()
+                                    .scaledToFit()
+                            } else {
+                                Image(images[current % images.count])
+                                    .resizable()
+                                    .scaledToFit()
+                            }
+                        }
                         .frame(height: 180)
                         .cornerRadius(20)
+                    } else {
+                        Image(images[current % images.count])
+                            .resizable()
+                            .scaledToFit()
+                            .frame(height: 180)
+                            .cornerRadius(20)
+                    }
                     Text(questions[current].question)
                         .font(.title3)
                         .multilineTextAlignment(.center)
@@ -137,6 +162,28 @@ struct AxolotlGame: View {
         if i == questions[current].answer {
             score += 1
         }
+        if current == questions.count - 1 {
+            saveScore()
+        }
+    }
+
+    func saveScore() {
+        gamesPlayed += 1
+        if score > bestScore {
+            bestScore = score
+        }
+    }
+
+    func loadPhotos() async {
+        var found: [URL] = []
+        for _ in 0..<questions.count {
+            guard let url = URL(string: "https://theaxolotlapi.netlify.app/api/axolotls/random"),
+                  let (data, _) = try? await URLSession.shared.data(from: url),
+                  let photo = try? JSONDecoder().decode(AxolotlPhoto.self, from: data),
+                  let imageURL = URL(string: photo.image) else { return }
+            found.append(imageURL)
+            photos = found
+        }
     }
 
     func startGame() {
@@ -144,5 +191,7 @@ struct AxolotlGame: View {
         current = 0
         score = 0
         picked = nil
+        photos = []
+        Task { await loadPhotos() }
     }
 }
