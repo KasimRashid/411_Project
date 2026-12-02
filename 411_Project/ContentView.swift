@@ -2,7 +2,7 @@ import SwiftUI
 import Playgrounds
 
 struct ContentView: View {
-    @State private var message = "Here is the app!"
+    @State private var message = "Welcome!"
 
     var body: some View {
         NavigationStack{
